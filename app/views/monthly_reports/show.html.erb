@@ -1,0 +1,65 @@
+<% month_label = @builder.month.strftime("%Y年%-m月") %>
+<h1 class="center-text">📝 <%= month_label %>の月間レポート</h1>
+
+<div class="show-container fade-in-up mb-4">
+  <% if @builder.in_progress? %>
+    <div class="alert alert-info">今月は途中経過です。月の終わりまでにデータが増えると「更新あり」になります。</div>
+  <% end %>
+
+  <% if @state == :stale %>
+    <div class="alert alert-warning">
+      対象データが変わったため、古い内容です（生成時点: <%= l(@report.generated_at, format: :long) %>）。
+      <% unless @builder.eligible? %>分析できる試合が2試合未満のため、再生成はできません。<% end %>
+    </div>
+  <% else %>
+    <%= render "summary", input: @builder.input %>
+  <% end %>
+
+  <% if @report&.content.present? %>
+    <% content = @report.content %>
+    <div class="section-card p-4 shadow-sm mb-4 advice-section">
+      <h2 class="section-title">AIによる振り返り</h2>
+      <p class="text-muted small">
+        分析できた<%= @report.match_count %>試合に基づく内容です。試合数が少ない月は、傾向の断定ではなく参考情報としてご覧ください。
+      </p>
+      <p><%= content["summary"] %></p>
+      <% if content["highlights"].any? %>
+        <h3 class="h6">良かった点</h3>
+        <ul><% content["highlights"].each do |text| %><li><%= text %></li><% end %></ul>
+      <% end %>
+      <% if content["issues"].any? %>
+        <h3 class="h6">課題</h3>
+        <ul><% content["issues"].each do |text| %><li><%= text %></li><% end %></ul>
+      <% end %>
+    </div>
+
+    <div class="section-card p-4 shadow-sm mb-4">
+      <h2 class="section-title">練習の提案</h2>
+      <p class="text-muted small">※これはAIの提案であり、実際に取り組んだ練習の記録ではありません。</p>
+      <% content["practice_menu"].each do |item| %>
+        <div class="border rounded p-3 mb-2">
+          <p class="fw-bold mb-1"><%= item["title"] %> <span class="badge bg-secondary">目安 <%= item["minutes"] %>分</span></p>
+          <p class="mb-0 small">根拠: <%= item["reason"] %></p>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="section-card p-4 shadow-sm mb-4 text-center">
+    <% if @report&.last_failed_at.present? && (@report.generated_at.nil? || @report.last_failed_at > @report.generated_at) %>
+      <p class="text-danger small">直近の生成に失敗しました。もう一度お試しください。</p>
+    <% end %>
+    <% if @can_generate %>
+      <%= button_to (@state == :stale ? "最新データで再生成する" : "レポートを生成する"), monthly_reports_path,
+            params: { month: @builder.month.strftime("%Y-%m") }, class: "btn btn-primary",
+            form: { data: { controller: "loading-button" } },
+            data: { loading_button_target: "button", turbo: false } %>
+    <% elsif @state == :not_generated %>
+      <p class="text-muted mb-0">分析できる試合が2試合以上ある月で生成できます（現在 <%= @builder.eligible_match_count %>試合）。</p>
+    <% elsif @state == :fresh %>
+      <p class="text-muted mb-0">最新のデータで生成済みです。</p>
+    <% end %>
+  </div>
+
+  <p class="text-center"><%= link_to "← 月間レポート一覧へ", monthly_reports_path %></p>
+</div>

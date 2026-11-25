@@ -13,6 +13,7 @@ Rails.application.routes.draw do
 
   resources :growth_dashboards, only: [:index]
   resource :opponent_type_analysis, only: [:show]
+  resources :monthly_reports, only: %i[index show create], param: :month
 
   resources :match_infos do
     member do

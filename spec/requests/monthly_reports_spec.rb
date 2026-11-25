@@ -1,0 +1,115 @@
+require 'rails_helper'
+
+RSpec.describe "MonthlyReports", type: :request do
+  let(:user) { create(:user) }
+  let(:ok_result) do
+    body = { summary: "要約テキスト", highlights: ["良い点A"], issues: [],
+             practice_menu: [{ title: "練習X", reason: "構成比60%", minutes: 10 }] }
+    OpenaiClient::Result.new(content: body.to_json, usage: {}, duration_ms: 5)
+  end
+
+  before { travel_to Time.zone.local(2026, 12, 15, 12) }
+
+  def create_matches(owner, count: 2)
+    count.times do |i|
+      match = create(:match_info, user: owner, match_date: Date.new(2026, 11, 3 + i))
+      create(:score, match_info: match)
+    end
+  end
+
+  context "未ログイン" do
+    it "index/show/create いずれもリダイレクト" do
+      get monthly_reports_path
+      expect(response).to have_http_status(:redirect)
+      get monthly_report_path("2026-11")
+      expect(response).to have_http_status(:redirect)
+      post monthly_reports_path, params: { month: "2026-11" }
+      expect(response).to have_http_status(:redirect)
+    end
+  end
+
+  context "ログイン済み" do
+    before { login_as(user) }
+
+    it "indexに完了試合のある月と状態バッジを表示する" do
+      create_matches(user)
+      get monthly_reports_path
+      expect(response.body).to include("2026年11月", "未生成")
+    end
+
+    it "不正なmonthはindexへ" do
+      ["2026-13", "abc", "2026-1", "2026-11-01"].each do |bad|
+        get monthly_report_path(bad)
+        expect(response).to redirect_to(monthly_reports_path)
+      end
+    end
+
+    it "未来月はindexへ" do
+      get monthly_report_path("2027-01")
+      expect(response).to redirect_to(monthly_reports_path)
+      post monthly_reports_path, params: { month: "2027-01" }
+      expect(response).to redirect_to(monthly_reports_path)
+    end
+
+    it "未生成の月は生成ボタンを表示する" do
+      create_matches(user)
+      get monthly_report_path("2026-11")
+      expect(response.body).to include("レポートを生成する", "この月のデータ")
+    end
+
+    it "1試合のみの月は生成不可メッセージ" do
+      create_matches(user, count: 1)
+      get monthly_report_path("2026-11")
+      expect(response.body).not_to include("レポートを生成する")
+      expect(response.body).to include("2試合以上")
+    end
+
+    it "生成→再閲覧でAIを再呼び出ししない" do
+      create_matches(user)
+      allow(OpenaiClient).to receive(:chat).and_return(ok_result)
+      post monthly_reports_path, params: { month: "2026-11" }
+      expect(response).to redirect_to(monthly_report_path("2026-11"))
+      get monthly_report_path("2026-11")
+      expect(response.body).to include("要約テキスト", "練習X", "AIの提案であり", "最新のデータで生成済み")
+      expect(OpenaiClient).to have_received(:chat).once
+    end
+
+    it "データ変更後は『更新あり』と古い内容の注意を表示し、再生成ボタンを出す" do
+      create_matches(user)
+      allow(OpenaiClient).to receive(:chat).and_return(ok_result)
+      post monthly_reports_path, params: { month: "2026-11" }
+      user.match_infos.first.scores.first.update!(score: 9)
+      get monthly_report_path("2026-11")
+      expect(response.body).to include("古い内容です", "最新データで再生成する")
+      get monthly_reports_path
+      expect(response.body).to include("更新あり")
+    end
+
+    it "生成失敗はflashで知らせ、保存しない" do
+      create_matches(user)
+      allow(OpenaiClient).to receive(:chat).and_return(OpenaiClient::Result.new(error_kind: "timeout"))
+      post monthly_reports_path, params: { month: "2026-11" }
+      follow_redirect!
+      expect(response.body).to include("生成に失敗しました")
+      expect(MonthlyReport.find_by(user: user).content).to be_nil
+    end
+
+    it "連続生成は間隔制限で拒否される" do
+      create_matches(user)
+      allow(OpenaiClient).to receive(:chat).and_return(OpenaiClient::Result.new(error_kind: "timeout"))
+      2.times { post monthly_reports_path, params: { month: "2026-11" } }
+      expect(OpenaiClient).to have_received(:chat).once
+    end
+
+    it "他ユーザーのレポートは見えず、自分の分も生成されない" do
+      other = create(:user)
+      create_matches(other)
+      MonthlyReport.create!(user: other, month: Date.new(2026, 11, 1), content: { "summary" => "他人の要約" })
+      get monthly_report_path("2026-11")
+      expect(response.body).not_to include("他人の要約")
+      allow(OpenaiClient).to receive(:chat)
+      post monthly_reports_path, params: { month: "2026-11" }
+      expect(OpenaiClient).not_to have_received(:chat)
+    end
+  end
+end

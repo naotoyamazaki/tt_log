@@ -1,0 +1,107 @@
+// 月間レポート「この月のデータ」。ライトテーマの --tt-* 変数に合わせる
+.mr-subtitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--tt-text);
+  margin: 1.5rem 0 0.5rem;
+}
+
+.mr-note {
+  font-size: 0.8rem;
+  color: var(--tt-text-sub);
+  margin: 0.25rem 0 0;
+}
+
+.mr-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.mr-tile {
+  background: var(--tt-bg-muted);
+  border: 1px solid var(--tt-border);
+  border-top: 4px solid var(--tt-text-muted);
+  border-radius: var(--tt-radius);
+  padding: 0.6rem 0.25rem;
+  text-align: center;
+
+  &--total { border-top-color: var(--tt-accent); }
+  &--win { border-top-color: var(--tt-primary); }
+  &--lose { border-top-color: #ef4444; }
+}
+
+.mr-tile-label {
+  font-size: 0.75rem;
+  color: var(--tt-text-sub);
+  margin: 0;
+}
+
+.mr-tile-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--tt-text);
+  margin: 0;
+}
+
+.mr-columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 2rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.mr-bar-row {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.mr-bar-label {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  color: var(--tt-text);
+  overflow-wrap: anywhere;
+}
+
+.mr-bar-track {
+  grid-column: 2;
+  background: var(--tt-bg-subtle);
+  border-radius: 999px;
+  height: 0.6rem;
+  overflow: hidden;
+}
+
+.mr-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--tt-primary);
+  border-radius: 999px;
+
+  &--error { background: #ef4444; }
+  &--accent { background: var(--tt-accent); }
+}
+
+.mr-bar-value {
+  grid-column: 2;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--tt-text);
+}
+
+.mr-big-number {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--tt-text);
+  margin: 0 0 0.5rem;
+
+  small { font-size: 0.9rem; font-weight: 400; color: var(--tt-text-sub); }
+}

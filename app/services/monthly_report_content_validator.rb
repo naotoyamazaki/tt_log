@@ -6,7 +6,9 @@ class MonthlyReportContentValidator
   MENU_RANGE = (1..3)
   TITLE_MAX = 40
   REASON_MAX = 300
-  MINUTES_RANGE = (5..120)
+  MINUTES_RANGE = (5..30)
+  # AIが入力JSONの内部キー名（own_errors_comparable 等）をそのまま出力するのを防ぐ
+  INTERNAL_KEY_PATTERN = /[a-z]+_[a-z_]+/
 
   def self.validate(data)
     new(data).validate
@@ -25,10 +27,17 @@ class MonthlyReportContentValidator
     menu = practice_menu(@data["practice_menu"])
     return nil unless valid_string?(summary, SUMMARY_MAX) && highlights && issues && menu
 
-    { "summary" => summary.strip, "highlights" => highlights, "issues" => issues, "practice_menu" => menu }
+    result = { "summary" => summary.strip, "highlights" => highlights, "issues" => issues, "practice_menu" => menu }
+    internal_key_leaked?(result) ? nil : result
   end
 
   private
+
+  def internal_key_leaked?(result)
+    texts = [result["summary"], *result["highlights"], *result["issues"]]
+    texts += result["practice_menu"].flat_map { |item| [item["title"], item["reason"]] }
+    texts.any? { |text| text.match?(INTERNAL_KEY_PATTERN) }
+  end
 
   def valid_string?(value, max)
     value.is_a?(String) && value.strip.present? && value.strip.length <= max

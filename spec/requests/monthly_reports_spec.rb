@@ -74,6 +74,24 @@ RSpec.describe "MonthlyReports", type: :request do
       expect(OpenaiClient).to have_received(:chat).once
     end
 
+    it "試合数が少ない注意書きは2試合の月だけ表示し、内部表記は画面に出さない" do
+      create_matches(user)
+      allow(OpenaiClient).to receive(:chat).and_return(ok_result)
+      post monthly_reports_path, params: { month: "2026-11" }
+      get monthly_report_path("2026-11")
+      expect(response.body).to include("試合数が少ない月は")
+      expect(response.body).not_to include("receive除く", "2026-11（")
+    end
+
+    it "3試合以上の月では試合数が少ない注意書きを出さない" do
+      create_matches(user, count: 3)
+      allow(OpenaiClient).to receive(:chat).and_return(ok_result)
+      post monthly_reports_path, params: { month: "2026-11" }
+      get monthly_report_path("2026-11")
+      expect(response.body).to include("要約テキスト")
+      expect(response.body).not_to include("試合数が少ない月は")
+    end
+
     it "データ変更後は『更新あり』と古い内容の注意を表示し、再生成ボタンを出す" do
       create_matches(user)
       allow(OpenaiClient).to receive(:chat).and_return(ok_result)

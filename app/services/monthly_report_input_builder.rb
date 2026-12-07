@@ -8,6 +8,8 @@ class MonthlyReportInputBuilder
   # これより前に作成された試合の凡ミス0は「ミスなし」ではなく「未記録」なので集計・比較から除外する。
   OWN_ERROR_TRACKING_START = Time.zone.parse("2026-11-14 01:02:00 +0900")
   TOP_LIMIT = 3
+  # 分析可能な試合がこの数以下の月は「少数データ」。判定はAIに任せずコード側で確定させる。
+  SMALL_SAMPLE_MAX = 2
 
   attr_reader :month
 
@@ -17,7 +19,7 @@ class MonthlyReportInputBuilder
   end
 
   def input
-    @input ||= { current: summarize(match_infos_for(@month), @month), previous_month: previous_comparison }
+    @input ||= { current: current_summary, previous_month: previous_comparison }
   end
 
   def fingerprint
@@ -43,6 +45,11 @@ class MonthlyReportInputBuilder
 
   private
 
+  def current_summary
+    summary = summarize(current_matches, @month)
+    summary.merge(small_sample: summary[:analyzable_match_count] <= SMALL_SAMPLE_MAX)
+  end
+
   def current_matches
     @current_matches ||= match_infos_for(@month)
   end
@@ -58,7 +65,7 @@ class MonthlyReportInputBuilder
 
   def summarize(matches, month)
     {
-      month: month.strftime("%Y-%m"),
+      month: month.strftime("%Y年%-m月"),
       in_progress: month == Date.current.beginning_of_month,
       completed_match_count: matches.size,
       analyzable_match_count: analyzable(matches).size,
@@ -79,13 +86,13 @@ class MonthlyReportInputBuilder
     matches.select { |m| m.technique? && m.scores.any? }
   end
 
-  # 「自分の全得点（receive除く）に占める割合」。成功率ではない。
+  # 「自分の全得点に占める割合」（計算上は receive を除外）。成功率ではない。
   def technique_shares(matches)
     targets = technique_matches(matches)
     entries = Score.allowed_batting_styles.filter_map { |style| share_entry(targets, style) }
     return nil if entries.empty?
 
-    { match_count: targets.size, basis: "自分の全得点(receive除く)に占める割合",
+    { match_count: targets.size, basis: "自分の全得点に占める割合",
       items: entries.sort_by { |e| [-e[:share], e[:technique]] }.first(5) }
   end
 

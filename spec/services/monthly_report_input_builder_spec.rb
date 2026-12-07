@@ -57,6 +57,19 @@ RSpec.describe MonthlyReportInputBuilder do
       expect(current[:serve_receive]).to include(match_count: 1, point_count: 1)
     end
 
+    it "月は「2026年11月」形式で、基準の文言に receive を含まない" do
+      current = builder.input[:current]
+      expect(current[:month]).to eq "2026年11月"
+      expect(current[:technique_shares][:basis]).to eq "自分の全得点に占める割合"
+      expect(current[:technique_shares][:basis]).not_to include("receive")
+    end
+
+    it "分析可能な試合が2試合以下なら small_sample、3試合以上なら false" do
+      expect(builder.input[:current][:small_sample]).to be(true)
+      technique_match(date: Date.new(2026, 11, 8))
+      expect(described_class.new(user: user, month: month).input[:current][:small_sample]).to be(false)
+    end
+
     it "前月が無ければ比較なし(nil)" do
       expect(builder.input[:previous_month]).to be_nil
     end

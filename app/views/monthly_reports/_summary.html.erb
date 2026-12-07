@@ -2,84 +2,11 @@
 <% data = input[:current] %>
 <div class="section-card p-4 shadow-sm mb-4">
   <h2 class="section-title">この月のデータ</h2>
-  <div class="stat-summary-row">
-    <div class="stat-summary-column">
-      <p class="mb-1 text-muted small">完了試合</p>
-      <p class="stat-summary-value mb-0"><%= data[:completed_match_count] %></p>
-    </div>
-    <div class="stat-summary-column">
-      <p class="mb-1 text-muted small">勝</p>
-      <p class="stat-summary-value mb-0"><%= data[:results][:win] %></p>
-    </div>
-    <div class="stat-summary-column">
-      <p class="mb-1 text-muted small">敗</p>
-      <p class="stat-summary-value mb-0"><%= data[:results][:lose] %></p>
-    </div>
-    <div class="stat-summary-column">
-      <p class="mb-1 text-muted small">勝敗不明</p>
-      <p class="stat-summary-value mb-0"><%= data[:results][:unknown] %></p>
-    </div>
+  <%= render "monthly_reports/results", data: data, previous: input[:previous_month] %>
+  <div class="mr-columns">
+    <div><%= render "monthly_reports/technique_shares", shares: data[:technique_shares] %></div>
+    <div><%= render "monthly_reports/own_errors", errors: data[:own_errors], previous: input[:previous_month] %></div>
   </div>
-  <p class="text-muted small mt-2 mb-0">
-    <% if input[:previous_month] %>
-      前月（<%= input[:previous_month][:month] %>）: 完了試合 <%= input[:previous_month][:completed_match_count] %>、
-      <%= input[:previous_month][:results][:win] %>勝<%= input[:previous_month][:results][:lose] %>敗
-    <% else %>
-      前月との比較: 比較なし（前月の完了試合がありません）
-    <% end %>
-  </p>
-
-  <% if (shares = data[:technique_shares]) %>
-    <h3 class="h6 mt-4">技術の得点構成比（技術分析 <%= shares[:match_count] %>試合）</h3>
-    <p class="text-muted small mb-1">※成功率ではなく、自分の全得点（receive除く）に占める割合です。</p>
-    <ul class="mb-0">
-      <% shares[:items].each do |item| %>
-        <li><%= item[:technique] %>: <%= item[:share] %>%（<%= item[:score] %>/<%= item[:total_score] %>点）</li>
-      <% end %>
-    </ul>
-  <% end %>
-
-  <h3 class="h6 mt-4">自分の凡ミス</h3>
-  <% if (errors = data[:own_errors]) %>
-    <p class="mb-1">
-      記録のある<%= errors[:match_count] %>試合で計<%= errors[:total] %>回
-      <% if errors[:excluded_unrecorded_match_count].positive? %>
-        <span class="text-muted small">（凡ミス記録機能の開始前の<%= errors[:excluded_unrecorded_match_count] %>試合は集計対象外）</span>
-      <% end %>
-    </p>
-    <ul class="mb-0">
-      <% errors[:top].each do |item| %>
-        <li><%= item[:technique] %>: <%= item[:count] %>回</li>
-      <% end %>
-    </ul>
-    <p class="text-muted small mb-0">
-      前月との凡ミス比較:
-      <%= input[:previous_month] && input[:previous_month][:own_errors_comparable] ? "可能" : "比較不可（記録開始前のデータを含む、または前月なし）" %>
-    </p>
-  <% else %>
-    <p class="text-muted mb-0">凡ミスの記録がある試合がありません（対象なし）。</p>
-  <% end %>
-
-  <h3 class="h6 mt-4">戦型別の勝敗</h3>
-  <% if data[:opponent_playstyles][:items].any? %>
-    <ul class="mb-1">
-      <% data[:opponent_playstyles][:items].each do |item| %>
-        <li><%= item[:type_label] %>: <%= item[:win_count] %>勝<%= item[:lose_count] %>敗（勝率<%= item[:win_rate] %>%、<%= item[:match_count] %>試合）</li>
-      <% end %>
-    </ul>
-  <% else %>
-    <p class="text-muted mb-1">勝敗のついた試合がありません（対象なし）。</p>
-  <% end %>
-  <% if data[:opponent_playstyles][:unset_match_count].positive? %>
-    <p class="text-muted small mb-0">戦型未設定の<%= data[:opponent_playstyles][:unset_match_count] %>試合は戦型別から除外しています。</p>
-  <% end %>
-
-  <% if (sr = data[:serve_receive]) %>
-    <h3 class="h6 mt-4">サーブ・レシーブ（<%= sr[:match_count] %>試合・<%= sr[:point_count] %>ポイント）</h3>
-    <ul class="mb-0">
-      <% sr[:serve_length].each do |s| %>
-        <li>サーブ <%= s[:label] %>: 得点率<%= s[:rate] %>%（<%= s[:score] %>得点/<%= s[:lost_score] %>失点）</li>
-      <% end %>
-    </ul>
-  <% end %>
+  <%= render "monthly_reports/opponent_playstyles", styles: data[:opponent_playstyles] %>
+  <%= render "monthly_reports/serve_receive", sr: data[:serve_receive] %>
 </div>

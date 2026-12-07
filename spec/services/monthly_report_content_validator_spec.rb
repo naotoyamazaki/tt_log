@@ -43,4 +43,22 @@ RSpec.describe MonthlyReportContentValidator do
   it "summaryが長すぎるとnil" do
     expect(described_class.validate(valid.merge("summary" => "あ" * 401))).to be_nil
   end
+
+  it "minutesは5〜30のみ許可し、31以上・4以下はnil" do
+    menu = valid["practice_menu"].first
+    [5, 10, 30].each do |ok|
+      expect(described_class.validate(valid.merge("practice_menu" => [menu.merge("minutes" => ok)]))).not_to be_nil
+    end
+    [4, 31, 60, 120].each do |bad|
+      expect(described_class.validate(valid.merge("practice_menu" => [menu.merge("minutes" => bad)]))).to be_nil
+    end
+  end
+
+  it "内部キー名(snake_case)が混入していたらnil" do
+    menu = valid["practice_menu"].first
+    expect(described_class.validate(valid.merge("issues" => ["own_errors_comparable がfalseです"]))).to be_nil
+    expect(described_class.validate(valid.merge("summary" => "small_sample です"))).to be_nil
+    leaked = menu.merge("reason" => "own_errors が多い")
+    expect(described_class.validate(valid.merge("practice_menu" => [leaked]))).to be_nil
+  end
 end

@@ -1,0 +1,10 @@
+<% if sr %>
+  <h3 class="mr-subtitle">サーブ・レシーブ（<%= sr[:match_count] %>試合・<%= sr[:point_count] %>ポイント）</h3>
+  <% sr[:serve_length].each do |s| %>
+    <div class="mr-bar-row">
+      <span class="mr-bar-label">サーブ <%= s[:label] %></span>
+      <span class="mr-bar-value">得点率<%= s[:rate] %>%（<%= s[:score] %>得点/<%= s[:lost_score] %>失点）</span>
+      <span class="mr-bar-track"><span class="mr-bar-fill" style="width: <%= s[:rate].to_f.clamp(0, 100) %>%"></span></span>
+    </div>
+  <% end %>
+<% end %>

@@ -142,9 +142,20 @@ class MonthlyReportInputBuilder
     analyzer = ServeReceiveAnalyzer.new(patterns: patterns)
     {
       serve_length: slim(analyzer.serve_length_stats),
+      serve_spins: slim(analyzer.serve_spin_stats),
       serve_patterns: slim(analyzer.serve_pattern_stats.first(TOP_LIMIT)),
       receive_patterns: slim(analyzer.receive_pattern_stats.first(TOP_LIMIT))
-    }
+    }.merge(weak_patterns(analyzer))
+  end
+
+  # 失点の多いパターン（課題・練習提案の根拠用）
+  def weak_patterns(analyzer)
+    { serve_weak_patterns: weakest(analyzer.serve_pattern_stats),
+      receive_weak_patterns: weakest(analyzer.receive_pattern_stats) }
+  end
+
+  def weakest(stats)
+    slim(stats.select { |s| s[:lost_score].positive? }.sort_by { |s| [-s[:lost_score], s[:label]] }.first(TOP_LIMIT))
   end
 
   def slim(stats)

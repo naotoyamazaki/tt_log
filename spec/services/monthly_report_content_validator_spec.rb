@@ -54,6 +54,44 @@ RSpec.describe MonthlyReportContentValidator do
     end
   end
 
+  describe "serve_receive セクション" do
+    let(:sr) { { "highlights" => ["ショートサーブの得点率が高い"], "issues" => ["ナックルの失点が多い"] } }
+    let(:menu_item) { { "title" => "練習", "reason" => "根拠", "minutes" => 10, "category" => "serve_receive" } }
+
+    it "あれば整形して返し、旧形式(キー無し)も合格" do
+      expect(described_class.validate(valid.merge("serve_receive" => sr))["serve_receive"]).to eq sr
+      expect(described_class.validate(valid)).not_to have_key("serve_receive")
+    end
+
+    it "件数超過・型不正・内部キー混入はnil" do
+      expect(described_class.validate(valid.merge("serve_receive" => sr.merge("issues" => %w[a b c])))).to be_nil
+      expect(described_class.validate(valid.merge("serve_receive" => "文字列"))).to be_nil
+      leaked = sr.merge("issues" => ["serve_weak_patterns が多い"])
+      expect(described_class.validate(valid.merge("serve_receive" => leaked))).to be_nil
+    end
+
+    it "practice_menuは5件まで合格、6件は不合格" do
+      menu = Array.new(5) { menu_item.merge("minutes" => 10) }
+      expect(described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => menu))).not_to be_nil
+      too_many = menu + [menu_item]
+      expect(described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => too_many))).to be_nil
+    end
+
+    it "技術のみ(serve_receive無し)は4件で不合格・categoryも不可(回帰)" do
+      menu = valid["practice_menu"].first
+      expect(described_class.validate(valid.merge("practice_menu" => Array.new(4) { menu }))).to be_nil
+      with_category = valid.merge("practice_menu" => [menu.merge("category" => "technique")])
+      expect(described_class.validate(with_category)).to be_nil
+    end
+
+    it "不正なcategory、minutes合計61はnil" do
+      bad = menu_item.merge("category" => "other")
+      expect(described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => [bad]))).to be_nil
+      menu = [30, 30, 1 + 5].map { |m| menu_item.merge("minutes" => m) }
+      expect(described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => menu))).to be_nil
+    end
+  end
+
   it "内部キー名(snake_case)が混入していたらnil" do
     menu = valid["practice_menu"].first
     expect(described_class.validate(valid.merge("issues" => ["own_errors_comparable がfalseです"]))).to be_nil

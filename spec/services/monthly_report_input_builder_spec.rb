@@ -57,6 +57,16 @@ RSpec.describe MonthlyReportInputBuilder do
       expect(current[:serve_receive]).to include(match_count: 1, point_count: 1)
     end
 
+    it "SRに回転別と失点の多いパターンが入り、技術のみの月ではSRがnil" do
+      create(:serve_receive_pattern, match_info: user.match_infos.find_by(analysis_type: :serve_receive),
+                                     origin: :serve, serve_spins: [2], won: false, sequence_number: 2)
+      sr = described_class.new(user: user, month: month).input[:current][:serve_receive]
+      expect(sr[:serve_spins].map { |s| s[:label] }).to include("ナックル")
+      expect(sr[:serve_weak_patterns].first).to include(:label, :lost_score)
+      expect(sr[:receive_weak_patterns]).to be_an(Array)
+      expect(described_class.new(user: user, month: Date.new(2026, 10, 1)).input[:current][:serve_receive]).to be_nil
+    end
+
     it "月は「2026年11月」形式で、基準の文言に receive を含まない" do
       current = builder.input[:current]
       expect(current[:month]).to eq "2026年11月"

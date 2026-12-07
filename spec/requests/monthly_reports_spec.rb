@@ -64,6 +64,31 @@ RSpec.describe "MonthlyReports", type: :request do
       expect(response.body).to include("2試合以上")
     end
 
+    it "サーブ・レシーブのある月は回転別・レシーブ・AIのサーブ・レシーブ欄・カテゴリ別提案を表示する" do
+      create_matches(user)
+      sr = create(:match_info, user: user, match_date: Date.new(2026, 11, 10), analysis_type: :serve_receive)
+      create(:serve_receive_pattern, match_info: sr, origin: :serve, serve_spins: [2], won: false, sequence_number: 3)
+      create(:serve_receive_pattern, match_info: sr, origin: :receive, won: false, sequence_number: 2)
+      body = { summary: "要約", highlights: [], issues: [],
+               serve_receive: { highlights: ["SR良い点"], issues: ["SR課題"] },
+               practice_menu: [{ title: "練習X", reason: "r", minutes: 10, category: "technique" },
+                               { title: "練習Y", reason: "r", minutes: 10, category: "serve_receive" }] }
+      allow(OpenaiClient).to receive(:chat)
+        .and_return(OpenaiClient::Result.new(content: body.to_json, usage: {}, duration_ms: 5))
+      post monthly_reports_path, params: { month: "2026-11" }
+      get monthly_report_path("2026-11")
+      expect(response.body).to include("サーブの回転別", "レシーブのパターン別", "ナックル",
+                                       "SR良い点", "SR課題", "練習Y")
+    end
+
+    it "技術のみの月にはサーブ・レシーブの欄が出ない" do
+      create_matches(user)
+      allow(OpenaiClient).to receive(:chat).and_return(ok_result)
+      post monthly_reports_path, params: { month: "2026-11" }
+      get monthly_report_path("2026-11")
+      expect(response.body).not_to include("サーブの回転別", "サーブ・レシーブの課題")
+    end
+
     it "生成→再閲覧でAIを再呼び出ししない" do
       create_matches(user)
       allow(OpenaiClient).to receive(:chat).and_return(ok_result)

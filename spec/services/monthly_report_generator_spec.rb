@@ -65,6 +65,27 @@ RSpec.describe MonthlyReportGenerator do
     end
   end
 
+  context "プロンプトの出し分け" do
+    before { allow(OpenaiClient).to receive(:chat).and_return(ok_result) }
+
+    it "技術のみの月は SYSTEM_PROMPT と完全一致し、トークン上限も1500のまま" do
+      run
+      expect(OpenaiClient).to have_received(:chat).with(
+        hash_including(system: described_class::SYSTEM_PROMPT, max_completion_tokens: 1500)
+      )
+    end
+
+    it "サーブ・レシーブのある月は追加ルールを含み、トークン上限が2000になる" do
+      sr = create(:match_info, user: user, match_date: Date.new(2026, 11, 10), analysis_type: :serve_receive)
+      create(:serve_receive_pattern, match_info: sr)
+      run
+      expect(OpenaiClient).to have_received(:chat).with(
+        hash_including(system: described_class::SYSTEM_PROMPT + described_class::SERVE_RECEIVE_PROMPT,
+                       max_completion_tokens: 2000)
+      )
+    end
+  end
+
   context "生成中にデータが変わった場合" do
     it "呼び出し前のfingerprintを保存し、完了後は更新ありになる" do
       allow(OpenaiClient).to receive(:chat) do

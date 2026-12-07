@@ -31,6 +31,17 @@ class ServeReceiveAnalyzer
     append_share(mapped.sort_by { |s| -s[:score] })
   end
 
+  # ②-b サーブ回転別（複数回転のポイントは各回転に重複して数える）
+  def serve_spin_stats
+    entries = ServeReceivePattern::SERVE_SPIN_NAMES_JA.filter_map do |index, label|
+      patterns = @serve_patterns.select { |p| Array(p.serve_spins).include?(index) }
+      next if patterns.empty?
+
+      build_stats(label: label, patterns: patterns)
+    end
+    append_share(entries)
+  end
+
   # ③レシーブ直接決着率（レシーブエース・ミスで即決した得点/失点を集計）
   def receive_direct_stats
     direct = @receive_patterns.select { |p| p.attack_style == 'receive_ace' || p.attack_style == 'receive_miss' }

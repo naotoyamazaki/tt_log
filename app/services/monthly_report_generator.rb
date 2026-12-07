@@ -43,6 +43,23 @@ class MonthlyReportGenerator
     - 勝敗不明・戦型未設定・前月なし・凡ミスの記録なしの項目は、断定せず触れないか簡潔に触れるにとどめる
   PROMPT
 
+  # サーブ・レシーブのデータがある月だけ SYSTEM_PROMPT の後ろに追加する（技術のみの月のプロンプトは変えない）
+  SERVE_RECEIVE_PROMPT = <<~PROMPT.freeze
+
+    サーブ・レシーブ分析がある月の追加ルール(以下は上記の指示より優先する):
+    - 出力に "serve_receive": {"highlights": [文字列...最大2件], "issues": [文字列...最大2件]} を追加する
+    - サーブ・レシーブの数値は serve_receive の中にだけ書く。上記の highlights / issues(技術別)にはサーブ・レシーブの数値を書かない。
+      技術分析のデータが無い月は、技術別の highlights / issues は空配列にする
+    - 得点率は 得点÷(得点+失点)。対象ポイント数を添える。3ポイント未満のパターンや回転は断定しない
+    - 良かった点は得点率の高いサーブの長さ・回転・パターン、課題は失点の多いパターンや得点率の低い回転を書く。
+      回転は「種類」ごとの傾向(例: ナックルの得点率が低い)は書いてよい。複数の回転を使ったポイントは各回転に重複して数えている
+    - 回転の質・回転量・コース・相手の対応など、集計値に無い原因は書かない
+    - practice_menu は1〜5件(技術由来は最大3件、サーブ・レシーブ由来は最大2件)。各項目に "category" を付ける
+      ("technique" または "serve_receive")。目安時間(minutes)の合計は60分以内にする
+    - サーブ・レシーブ由来の reason はサーブ・レシーブの数値だけを引用し、技術分析の数値と混ぜない
+  PROMPT
+  SERVE_RECEIVE_MAX_TOKENS = 2000
+
   def self.call(user:, month:)
     new(user: user, month: month).call
   end
@@ -101,10 +118,19 @@ class MonthlyReportGenerator
     :generated
   end
 
+  def serve_receive_included?
+    @builder.input[:current][:serve_receive].present?
+  end
+
+  def system_prompt
+    serve_receive_included? ? SYSTEM_PROMPT + SERVE_RECEIVE_PROMPT : SYSTEM_PROMPT
+  end
+
   def request_content
     result = OpenaiClient.chat(
-      feature: "monthly_report", system: SYSTEM_PROMPT, user_prompt: "集計値:\n#{@builder.input.to_json}",
-      json: true, max_completion_tokens: 1500, timeout: 20, user: @user
+      feature: "monthly_report", system: system_prompt, user_prompt: "集計値:\n#{@builder.input.to_json}",
+      json: true, max_completion_tokens: serve_receive_included? ? SERVE_RECEIVE_MAX_TOKENS : 1500,
+      timeout: 20, user: @user
     )
     return nil unless result&.success?
 

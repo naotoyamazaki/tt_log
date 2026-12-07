@@ -252,6 +252,19 @@ RSpec.describe ServeReceiveAnalyzer do
     end
   end
 
+  describe '#serve_spin_stats' do
+    it '回転別に集計し、複数回転のポイントは各回転に数える' do
+      create_serve_pattern(serve_spins: [0], won: true)
+      create_serve_pattern(serve_spins: [0, 2], won: false)
+      create_serve_pattern(serve_spins: [2], won: false)
+      stats = described_class.new(match_info).serve_spin_stats.index_by { |s| s[:label] }
+
+      expect(stats['下回転']).to include(score: 1, lost_score: 1, rate: 50)
+      expect(stats['ナックル']).to include(score: 0, lost_score: 2, rate: 0)
+      expect(stats).not_to have_key('上回転')
+    end
+  end
+
   describe '#empty?' do
     context 'patternがゼロのとき' do
       it 'true を返すこと' do

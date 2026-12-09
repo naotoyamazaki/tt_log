@@ -12,6 +12,28 @@
   margin-top: 1rem;
 }
 
+.mr-rank {
+  border-left: 4px solid var(--tt-border);
+  border-radius: 4px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+
+  &--good { border-left-color: var(--tt-primary); background: var(--tt-primary-light); }
+  &--bad { border-left-color: #ef4444; background: #fef2f2; }
+}
+
+.mr-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  margin-bottom: 0.5rem;
+
+  &--good { color: var(--tt-primary-dark); background: #fff; border: 1px solid var(--tt-primary); }
+  &--bad { color: #b91c1c; background: #fff; border: 1px solid #ef4444; }
+}
+
 .mr-note {
   font-size: 0.8rem;
   color: var(--tt-text-sub);
@@ -101,6 +123,9 @@
   font-weight: 600;
   color: var(--tt-text);
 }
+
+.mr-bar-value--good { color: var(--tt-primary-dark); }
+.mr-bar-value--bad { color: #b91c1c; }
 
 .mr-big-number {
   font-size: 2rem;

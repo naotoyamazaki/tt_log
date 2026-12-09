@@ -1,6 +1,12 @@
 class ServeReceiveAnalyzer
   RECEIVE_STYLE_VALUES_USED = ServeReceivePattern::RECEIVE_STYLE_VALUES
   RECEIVE_DIRECT_STYLES = %w[receive_ace receive_miss].freeze
+  SPIN_BACKSPIN = ServeReceivePattern::SERVE_SPINS[:backspin]
+  SPIN_TOPSPIN = ServeReceivePattern::SERVE_SPINS[:topspin]
+  SPIN_NO_SPIN = ServeReceivePattern::SERVE_SPINS[:no_spin]
+  # 表示順（逆横を先、順横を後）
+  SPIN_SIDE_LABELS = { ServeReceivePattern::SERVE_SPINS[:anti_sidespin] => '逆横',
+                       ServeReceivePattern::SERVE_SPINS[:pro_sidespin] => '順横' }.freeze
 
   def initialize(match_info = nil, patterns: nil)
     raise ArgumentError, "match_info または patterns のいずれかが必要です" if match_info.nil? && patterns.nil?
@@ -25,21 +31,20 @@ class ServeReceiveAnalyzer
   def serve_pattern_stats
     grouped = @serve_patterns.group_by { |p| [p.serve_length, p.serve_spins.sort, p.attack_style] }
     mapped = grouped.map do |(length, spins, attack), patterns|
-      label = "#{serve_length_label(length)} #{spin_labels(spins)} → #{attack_label(attack)}"
+      label = "#{serve_pattern_head(length, spins)} → #{attack_label(attack)}"
       build_stats(label: label, patterns: patterns)
     end
     append_share(mapped.sort_by { |s| -s[:score] })
   end
 
-  # ②-b サーブ回転別（複数回転のポイントは各回転に重複して数える）
+  # ②-b サーブ回転の組み合わせ別（例: 逆横下回転ナックル）
   def serve_spin_stats
-    entries = ServeReceivePattern::SERVE_SPIN_NAMES_JA.filter_map do |index, label|
-      patterns = @serve_patterns.select { |p| Array(p.serve_spins).include?(index) }
-      next if patterns.empty?
-
-      build_stats(label: label, patterns: patterns)
+    grouped = @serve_patterns.group_by { |p| Array(p.serve_spins).uniq.sort }
+    entries = grouped.filter_map do |spins, patterns|
+      label = spin_labels(spins)
+      build_stats(label: label, patterns: patterns) if label.present?
     end
-    append_share(entries)
+    append_share(entries.sort_by { |s| -s[:score] })
   end
 
   # ③レシーブ直接決着率（レシーブエース・ミスで即決した得点/失点を集計）
@@ -109,7 +114,8 @@ class ServeReceiveAnalyzer
     lost_score = patterns.count { |p| !p.won }
     total      = score + lost_score
     rate       = total.positive? ? (score.to_f / total * 100).round : 0
-    { label: label, score: score, lost_score: lost_score, rate: rate, share: 0 }
+    { label: label, score: score, lost_score: lost_score, rate: rate, share: 0,
+      uses: total, lost_rate: total.positive? ? 100 - rate : 0 }
   end
 
   def append_share(entries)
@@ -124,8 +130,25 @@ class ServeReceiveAnalyzer
     I18n.t("activerecord.attributes.serve_receive_pattern.serve_length.#{key}")
   end
 
+  def serve_pattern_head(length, spins)
+    [serve_length_label(length), spin_labels(spins)].compact_blank.join(' ')
+  end
+
+  # 優先順: 横回転(逆横→順横) → 上下 → ナックル。重複する「回転」は1つにまとめる（例: 逆横下回転ナックル）
   def spin_labels(spins)
-    spins.map { |i| ServeReceivePattern::SERVE_SPIN_NAMES_JA[i] }.join('+')
+    side = SPIN_SIDE_LABELS.filter_map { |index, name| name if spins.include?(index) }.join
+    updown = spin_updown_label(spins)
+    base = side.present? || updown.present? ? "#{side}#{updown}回転" : ''
+    spins.include?(SPIN_NO_SPIN) ? "#{base}ナックル" : base
+  end
+
+  def spin_updown_label(spins)
+    up = spins.include?(SPIN_TOPSPIN)
+    down = spins.include?(SPIN_BACKSPIN)
+    return '上下' if up && down
+    return '上' if up
+
+    down ? '下' : ''
   end
 
   def attack_label(key)

@@ -24,11 +24,11 @@
       </p>
       <p><%= content["summary"] %></p>
       <% if content["highlights"].any? %>
-        <h3 class="h6">良かった点</h3>
+        <h3 class="h6">技術別で良かった点</h3>
         <ul><% content["highlights"].each do |text| %><li><%= text %></li><% end %></ul>
       <% end %>
       <% if content["issues"].any? %>
-        <h3 class="h6">課題</h3>
+        <h3 class="h6">技術別の課題</h3>
         <ul><% content["issues"].each do |text| %><li><%= text %></li><% end %></ul>
       <% end %>
       <% if content["serve_receive"] %>

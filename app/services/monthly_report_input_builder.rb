@@ -8,6 +8,8 @@ class MonthlyReportInputBuilder
   # これより前に作成された試合の凡ミス0は「ミスなし」ではなく「未記録」なので集計・比較から除外する。
   OWN_ERROR_TRACKING_START = Time.zone.parse("2026-11-14 01:02:00 +0900")
   TOP_LIMIT = 3
+  # サーブ・レシーブのパターン（回転・サーブ・レシーブ）を集計対象にする最小使用回数
+  MIN_PATTERN_USES = 3
   # 分析可能な試合がこの数以下の月は「少数データ」。判定はAIに任せずコード側で確定させる。
   SMALL_SAMPLE_MAX = 2
 
@@ -142,24 +144,27 @@ class MonthlyReportInputBuilder
     analyzer = ServeReceiveAnalyzer.new(patterns: patterns)
     {
       serve_length: slim(analyzer.serve_length_stats),
-      serve_spins: slim(analyzer.serve_spin_stats),
-      serve_patterns: slim(analyzer.serve_pattern_stats.first(TOP_LIMIT)),
-      receive_patterns: slim(analyzer.receive_pattern_stats.first(TOP_LIMIT))
-    }.merge(weak_patterns(analyzer))
+      serve_spins: ranked(analyzer.serve_spin_stats),
+      serve_patterns: ranked(analyzer.serve_pattern_stats),
+      receive_patterns: ranked(analyzer.receive_pattern_stats)
+    }.compact
   end
 
-  # 失点の多いパターン（課題・練習提案の根拠用）
-  def weak_patterns(analyzer)
-    { serve_weak_patterns: weakest(analyzer.serve_pattern_stats),
-      receive_weak_patterns: weakest(analyzer.receive_pattern_stats) }
+  # 使用回数が MIN_PATTERN_USES 未満は偶然の影響が大きいので除外。得点率50%以上は得点側、未満は失点側に振り分ける。
+  # 該当が1件も無ければ nil（入力・画面に載せない）
+  def ranked(stats)
+    usable = stats.select { |s| s[:uses] >= MIN_PATTERN_USES }
+    high, low = usable.partition { |s| s[:rate] >= 50 }
+    result = { high_score_rate: top_by(high) { |s| -s[:rate] }, high_lost_rate: top_by(low) { |s| s[:rate] } }
+    result.values.all?(&:empty?) ? nil : result
   end
 
-  def weakest(stats)
-    slim(stats.select { |s| s[:lost_score].positive? }.sort_by { |s| [-s[:lost_score], s[:label]] }.first(TOP_LIMIT))
+  def top_by(entries)
+    slim(entries.sort_by { |s| [yield(s), -s[:uses], s[:label]] }.first(TOP_LIMIT))
   end
 
   def slim(stats)
-    stats.map { |s| s.slice(:label, :score, :lost_score, :rate) }
+    stats.map { |s| s.slice(:label, :score, :lost_score, :rate, :lost_rate, :uses) }
   end
 
   # 前月に完了試合が無ければ「比較なし」(nil)。凡ミスは両月とも記録導入後のデータのみのとき比較可能。

@@ -15,12 +15,17 @@ class MonthlyReportContentValidator
   # AIが入力JSONの内部キー名（own_errors_comparable 等）をそのまま出力するのを防ぐ
   INTERNAL_KEY_PATTERN = /[a-z]+_[a-z_]+/
 
-  def self.validate(data)
-    new(data).validate
+  # サーブ・レシーブ分析に固有の表現。サーブ・レシーブのある月の技術別項目から除外する。
+  # 「サーブ」単体・「サーブミス」は技術分析の技術名なので含めない。「ポイント」は数字直後のみ（「改善のポイント」は残す）
+  SERVE_RECEIVE_ONLY_PATTERN = /レシーブ|ショートサーブ|ロングサーブ|ハーフロング|逆横|順横|\d+ポイント/
+
+  def self.validate(data, serve_receive_month: false)
+    new(data, serve_receive_month: serve_receive_month).validate
   end
 
-  def initialize(data)
+  def initialize(data, serve_receive_month: false)
     @data = data
+    @serve_receive_month = serve_receive_month
   end
 
   def validate
@@ -29,11 +34,35 @@ class MonthlyReportContentValidator
     serve_receive = serve_receive_section
     return nil if @data.key?("serve_receive") && serve_receive.nil?
 
-    result = build_result(serve_receive)
-    result && !internal_key_leaked?(result) ? result : nil
+    finalize(build_result(serve_receive))
   end
 
   private
+
+  def finalize(result)
+    return nil unless result
+
+    result = strip_serve_receive_from_technique(result) if @serve_receive_month
+    internal_key_leaked?(result) ? nil : result
+  end
+
+  # 技術別の良かった点・課題・技術由来の練習提案に混入したサーブ・レシーブ固有の内容を除く
+  def strip_serve_receive_from_technique(result)
+    menu = result["practice_menu"].reject { |item| technique_item?(item) && serve_receive_only?(item) }
+    result.merge(
+      "highlights" => result["highlights"].grep_v(SERVE_RECEIVE_ONLY_PATTERN),
+      "issues" => result["issues"].grep_v(SERVE_RECEIVE_ONLY_PATTERN),
+      "practice_menu" => menu.presence || result["practice_menu"]
+    )
+  end
+
+  def technique_item?(item)
+    item["category"] != "serve_receive"
+  end
+
+  def serve_receive_only?(item)
+    [item["title"], item["reason"]].any? { |text| text.match?(SERVE_RECEIVE_ONLY_PATTERN) }
+  end
 
   def build_result(serve_receive)
     summary = @data["summary"]

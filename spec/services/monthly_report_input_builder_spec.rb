@@ -57,14 +57,49 @@ RSpec.describe MonthlyReportInputBuilder do
       expect(current[:serve_receive]).to include(match_count: 1, point_count: 1)
     end
 
-    it "SRに回転別と失点の多いパターンが入り、技術のみの月ではSRがnil" do
-      create(:serve_receive_pattern, match_info: user.match_infos.find_by(analysis_type: :serve_receive),
-                                     origin: :serve, serve_spins: [2], won: false, sequence_number: 2)
-      sr = described_class.new(user: user, month: month).input[:current][:serve_receive]
-      expect(sr[:serve_spins].map { |s| s[:label] }).to include("ナックル")
-      expect(sr[:serve_weak_patterns].first).to include(:label, :lost_score)
-      expect(sr[:receive_weak_patterns]).to be_an(Array)
-      expect(described_class.new(user: user, month: Date.new(2026, 10, 1)).input[:current][:serve_receive]).to be_nil
+    context "回転・パターン別の集計" do
+      let(:sr_match) { user.match_infos.find_by(analysis_type: :serve_receive) }
+
+      def add_serves(spins, won:, count:)
+        count.times do
+          create(:serve_receive_pattern, match_info: sr_match, origin: :serve, serve_spins: spins, won: won,
+                                         sequence_number: ServeReceivePattern.where(match_info: sr_match).count + 1)
+        end
+      end
+
+      def sr_input
+        described_class.new(user: user, month: month).input[:current][:serve_receive]
+      end
+
+      it "使用3回以上のみ対象。2回は除外・3回は含む" do
+        add_serves([2], won: false, count: 2)
+        add_serves([0, 4], won: false, count: 3)
+        labels = sr_input[:serve_spins].values.flatten.map { |s| s[:label] }
+        expect(labels).to include("逆横下回転")
+        expect(labels).not_to include("ナックル")
+      end
+
+      it "得点率50%以上は得点側、未満は失点側に振り分け、同じ項目が両方に入らない" do
+        add_serves([0], won: true, count: 3)
+        add_serves([0], won: false, count: 1)
+        add_serves([1], won: false, count: 3)
+        add_serves([2], won: true, count: 2)
+        add_serves([2], won: false, count: 2)
+        spins = sr_input[:serve_spins]
+        expect(spins[:high_score_rate].map { |s| s[:label] }).to eq %w[下回転 ナックル]
+        expect(spins[:high_lost_rate].map { |s| s[:label] }).to eq %w[上回転]
+        expect(spins[:high_lost_rate].first).to include(lost_rate: 100, uses: 3)
+      end
+
+      it "しきい値を満たす項目が無ければキー自体を入れない" do
+        add_serves([2], won: false, count: 2)
+        expect(sr_input).not_to have_key(:serve_spins)
+        expect(sr_input).to have_key(:serve_length)
+      end
+
+      it "技術のみの月ではSRがnil" do
+        expect(described_class.new(user: user, month: Date.new(2026, 10, 1)).input[:current][:serve_receive]).to be_nil
+      end
     end
 
     it "月は「2026年11月」形式で、基準の文言に receive を含まない" do

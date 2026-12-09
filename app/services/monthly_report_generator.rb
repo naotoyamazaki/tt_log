@@ -48,11 +48,15 @@ class MonthlyReportGenerator
 
     サーブ・レシーブ分析がある月の追加ルール(以下は上記の指示より優先する):
     - 出力に "serve_receive": {"highlights": [文字列...最大2件], "issues": [文字列...最大2件]} を追加する
-    - サーブ・レシーブの数値は serve_receive の中にだけ書く。上記の highlights / issues(技術別)にはサーブ・レシーブの数値を書かない。
+    - 技術別の highlights / issues には、サーブ・レシーブ分析の内容を1文字も書かない。サーブ・レシーブ分析の内容は serve_receive の中にだけ書く。
+      サーブ・レシーブ分析の内容とは、サーブの長さ・回転・3球目、レシーブの技術・4球目、レシーブミス、レシーブエースなどを指す。
+      悪い例(技術別の課題に書いてはいけない): 「サーブ・レシーブでは、チキータからのレシーブミスが2本ありました。」
+      なお、技術分析の技術としての「サーブ」「サーブミス」は、技術別に書いてよい。
       技術分析のデータが無い月は、技術別の highlights / issues は空配列にする
-    - 得点率は 得点÷(得点+失点)。対象ポイント数を添える。3ポイント未満のパターンや回転は断定しない
-    - 良かった点は得点率の高いサーブの長さ・回転・パターン、課題は失点の多いパターンや得点率の低い回転を書く。
-      回転は「種類」ごとの傾向(例: ナックルの得点率が低い)は書いてよい。複数の回転を使ったポイントは各回転に重複して数えている
+    - serve_receive の入力は、使用回数3回以上のものだけが入っている。パターン・回転は high_score_rate(得点率が高い)と
+      high_lost_rate(失点率が高い)に分かれている。使用回数(uses)が少ないものは断定せず、使用回数を添える
+    - 良かった点は high_score_rate、課題は high_lost_rate から書く。サーブの長さ別(serve_length)も使ってよい
+    - 回転は組み合わせ単位(例: 逆横下回転ナックル)で集計されている。入力のラベルをそのまま使い、回転の組み合わせを分解して言い換えない
     - 回転の質・回転量・コース・相手の対応など、集計値に無い原因は書かない
     - practice_menu は1〜5件(技術由来は最大3件、サーブ・レシーブ由来は最大2件)。各項目に "category" を付ける
       ("technique" または "serve_receive")。目安時間(minutes)の合計は60分以内にする
@@ -134,7 +138,7 @@ class MonthlyReportGenerator
     )
     return nil unless result&.success?
 
-    MonthlyReportContentValidator.validate(JSON.parse(result.content))
+    MonthlyReportContentValidator.validate(JSON.parse(result.content), serve_receive_month: serve_receive_included?)
   rescue StandardError => e
     Rails.logger.error("MonthlyReportGenerator error: #{e.class}")
     nil

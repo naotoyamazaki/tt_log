@@ -92,6 +92,45 @@ RSpec.describe MonthlyReportContentValidator do
     end
   end
 
+  describe "serve_receive_month: true（技術別へのサーブ・レシーブ混入の除外）" do
+    let(:sr) { { "highlights" => [], "issues" => [] } }
+
+    def run(overrides)
+      described_class.validate(valid.merge("serve_receive" => sr).merge(overrides), serve_receive_month: true)
+    end
+
+    it "サーブ・レシーブ固有の表現を含む技術別項目を除外する" do
+      result = run("issues" => ["チキータからのレシーブミスが2本ありました", "逆横下回転が多い", "12ポイント失いました",
+                                "フォアドライブの凡ミスが多い"],
+                   "highlights" => ["ショートサーブの得点率が高い", "対上回転フォアドライブで得点しました"])
+      expect(result["issues"]).to eq ["フォアドライブの凡ミスが多い"]
+      expect(result["highlights"]).to eq ["対上回転フォアドライブで得点しました"]
+    end
+
+    it "技術名としての「サーブ」「サーブミス」や「改善のポイント」は残す" do
+      kept = ["サーブで6点取れました", "サーブミスが3本ありました", "改善のポイントはバックツッツキです"]
+      expect(run("issues" => kept)["issues"]).to eq kept
+    end
+
+    it "技術由来の練習提案からも除外するが、サーブ・レシーブ由来(category)は残す" do
+      tech = { "title" => "ツッツキ", "reason" => "レシーブミスが多い", "minutes" => 10, "category" => "technique" }
+      other = { "title" => "ドライブ", "reason" => "構成比60%", "minutes" => 10, "category" => "technique" }
+      srm = { "title" => "サーブ", "reason" => "ショートサーブの得点率が高い", "minutes" => 10, "category" => "serve_receive" }
+      menu = run("practice_menu" => [tech, other, srm])["practice_menu"]
+      expect(menu.map { |m| m["title"] }).to eq %w[ドライブ サーブ]
+    end
+
+    it "全件が除外対象でも練習提案は空にしない" do
+      tech = { "title" => "ツッツキ", "reason" => "レシーブミスが多い", "minutes" => 10, "category" => "technique" }
+      expect(run("practice_menu" => [tech])["practice_menu"].size).to eq 1
+    end
+
+    it "serve_receive_month が false（技術のみの月）では除外しない" do
+      data = valid.merge("issues" => ["レシーブミスが多い"])
+      expect(described_class.validate(data)["issues"]).to eq ["レシーブミスが多い"]
+    end
+  end
+
   it "内部キー名(snake_case)が混入していたらnil" do
     menu = valid["practice_menu"].first
     expect(described_class.validate(valid.merge("issues" => ["own_errors_comparable がfalseです"]))).to be_nil

@@ -22,14 +22,16 @@ RSpec.describe MonthlyReportContentValidator do
     expect(described_class.validate(valid.except("practice_menu"))).to be_nil
   end
 
-  it "練習提案が0件・4件はnil" do
+  it "練習提案が0件はnil、4件は先頭3件に切り詰める" do
     expect(described_class.validate(valid.merge("practice_menu" => []))).to be_nil
-    four = Array.new(4) { valid["practice_menu"].first }
-    expect(described_class.validate(valid.merge("practice_menu" => four))).to be_nil
+    four = Array.new(4) { |i| valid["practice_menu"].first.merge("title" => "練習#{i}") }
+    result = described_class.validate(valid.merge("practice_menu" => four))
+    expect(result["practice_menu"].map { |m| m["title"] }).to eq %w[練習0 練習1 練習2]
   end
 
-  it "highlightsが上限超過ならnil" do
-    expect(described_class.validate(valid.merge("highlights" => Array.new(5, "a")))).to be_nil
+  it "highlightsが上限超過なら先頭4件に切り詰める（不合格にしない）" do
+    result = described_class.validate(valid.merge("highlights" => %w[a b c d e]))
+    expect(result["highlights"]).to eq %w[a b c d]
   end
 
   it "reasonが空・minutesが不正・文字列ならnil" do
@@ -63,18 +65,19 @@ RSpec.describe MonthlyReportContentValidator do
       expect(described_class.validate(valid)).not_to have_key("serve_receive")
     end
 
-    it "件数超過・型不正・内部キー混入はnil" do
-      expect(described_class.validate(valid.merge("serve_receive" => sr.merge("issues" => %w[a b c])))).to be_nil
+    it "件数超過は先頭2件に切り詰め、型不正・内部キー混入はnil" do
+      truncated = described_class.validate(valid.merge("serve_receive" => sr.merge("issues" => %w[a b c d])))
+      expect(truncated["serve_receive"]["issues"]).to eq %w[a b]
       expect(described_class.validate(valid.merge("serve_receive" => "文字列"))).to be_nil
       leaked = sr.merge("issues" => ["serve_weak_patterns が多い"])
       expect(described_class.validate(valid.merge("serve_receive" => leaked))).to be_nil
     end
 
-    it "practice_menuは5件まで合格、6件は不合格" do
+    it "practice_menuは5件まで合格、6件は先頭5件に切り詰める" do
       menu = Array.new(5) { menu_item.merge("minutes" => 10) }
       expect(described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => menu))).not_to be_nil
-      too_many = menu + [menu_item]
-      expect(described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => too_many))).to be_nil
+      result = described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => menu + [menu_item]))
+      expect(result["practice_menu"].size).to eq 5
     end
 
     context "サーブ・レシーブのある月で AI が serve_receive セクションを省略した場合" do
@@ -92,25 +95,27 @@ RSpec.describe MonthlyReportContentValidator do
         expect(result).not_to have_key("serve_receive")
       end
 
-      it "上限（6件・合計61分・不正category）は守る" do
-        expect(run_month(month_menu(count: 6))).to be_nil
-        expect(run_month(month_menu(count: 3, minutes: 21))).to be_nil
+      it "6件は5件に、合計60分超は末尾を落として収め、不正categoryは不合格" do
+        expect(run_month(month_menu(count: 6))["practice_menu"].size).to eq 5
+        expect(run_month(month_menu(count: 3, minutes: 21))["practice_menu"].size).to eq 2
         expect(run_month(month_menu(count: 1, category: "other"))).to be_nil
       end
     end
 
-    it "技術のみ(serve_receive無し)は4件で不合格・categoryも不可(回帰)" do
+    it "技術のみ(serve_receive無し)は4件を3件に切り詰め、categoryは不可(回帰)" do
       menu = valid["practice_menu"].first
-      expect(described_class.validate(valid.merge("practice_menu" => Array.new(4) { menu }))).to be_nil
+      expect(described_class.validate(valid.merge("practice_menu" => Array.new(4) { menu }))["practice_menu"].size)
+        .to eq 3
       with_category = valid.merge("practice_menu" => [menu.merge("category" => "technique")])
       expect(described_class.validate(with_category)).to be_nil
     end
 
-    it "不正なcategory、minutes合計61はnil" do
+    it "不正なcategoryはnil、合計61分は末尾を落として60分以内に収める" do
       bad = menu_item.merge("category" => "other")
       expect(described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => [bad]))).to be_nil
-      menu = [30, 30, 1 + 5].map { |m| menu_item.merge("minutes" => m) }
-      expect(described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => menu))).to be_nil
+      menu = [30, 30, 6].map { |m| menu_item.merge("minutes" => m) }
+      result = described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => menu))
+      expect(result["practice_menu"].sum { |m| m["minutes"] }).to eq 60
     end
   end
 
@@ -147,9 +152,9 @@ RSpec.describe MonthlyReportContentValidator do
       expect(run("practice_menu" => [tech])["practice_menu"].size).to eq 1
     end
 
-    it "語順の違う「ロングのサーブ」やナックル・下回転のサーブも除外し、技術名の「対下回転」「サーブ」は残す" do
+    it "語順の違う「ロングのサーブ」やナックル・ショートサーブも除外し、技術名の「対下回転」「サーブ」は残す" do
       result = run("issues" => ["ロングのサーブは失点が6点と多かったです", "ナックルサーブの失点が多いです",
-                                "下回転のサーブを見直したいです", "対下回転バックドライブの凡ミスが12本でした"],
+                                "ショートサーブを見直したいです", "対下回転バックドライブの凡ミスが12本でした"],
                    "highlights" => ["ショートの配球が良かったです", "サーブで24点取れました"])
       expect(result["issues"]).to eq ["対下回転バックドライブの凡ミスが12本でした"]
       expect(result["highlights"]).to eq ["サーブで24点取れました"]
@@ -169,24 +174,14 @@ RSpec.describe MonthlyReportContentValidator do
     end
   end
 
-  describe "戦型の除外（全ての月）" do
-    it "技術別の良かった点・課題・技術由来の練習提案から戦型名を含む項目を除外し、summaryは変えない" do
-      data = valid.merge("summary" => "前陣ミート型には全勝でした。",
-                         "highlights" => ["前陣ミート型には4試合で全勝できました", "フォアドライブで得点できました"],
-                         "issues" => ["カットマンに苦戦しました"])
-      result = described_class.validate(data)
-      expect(result["summary"]).to eq "前陣ミート型には全勝でした。"
-      expect(result["highlights"]).to eq ["フォアドライブで得点できました"]
-      expect(result["issues"]).to eq []
-    end
-
-    it "練習提案は、戦型名を含むものだけを除外する（全件が該当する場合は残す）" do
-      menu = [{ "title" => "ツッツキ", "reason" => "ブロック型に失点が多い", "minutes" => 10 },
-              { "title" => "ドライブ", "reason" => "構成比60%", "minutes" => 10 }]
-      expect(described_class.validate(valid.merge("practice_menu" => menu))["practice_menu"].map { |m| m["title"] })
-        .to eq ["ドライブ"]
-      only = [menu.first]
-      expect(described_class.validate(valid.merge("practice_menu" => only))["practice_menu"].size).to eq 1
+  describe "戦型・下回転などの一般的な語（技術別では残す）" do
+    it "戦型名や「下回転」「上回転」を含む技術別の文を除外しない（サーブ・レシーブのある月でも）" do
+      data = valid.merge("serve_receive" => { "highlights" => [], "issues" => [] },
+                         "highlights" => ["前陣ミート型には4試合で全勝できました"],
+                         "issues" => ["下回転への攻撃を安定させたいです", "カットマンに負け越しました"])
+      result = described_class.validate(data, serve_receive_month: true)
+      expect(result["highlights"]).to eq data["highlights"]
+      expect(result["issues"]).to eq data["issues"]
     end
   end
 

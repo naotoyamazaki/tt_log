@@ -81,7 +81,7 @@ RSpec.describe "MonthlyReports", type: :request do
       post monthly_reports_path, params: { month: "2026-11" }
       get monthly_report_path("2026-11")
       expect(response.body).to include("サーブの回転別", "レシーブのパターン別", "逆横下回転", "失点率が高い",
-                                       "得点率が高い", "使用3回以上", "技術別の課題", "SR良い点", "SR課題", "練習Y")
+                                       "得点率が高い", "使用3回以上", "技術・戦型別の課題", "SR良い点", "SR課題", "練習Y")
     end
 
     it "技術のみの月にはサーブ・レシーブの欄が出ない" do

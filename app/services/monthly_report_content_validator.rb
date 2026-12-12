@@ -17,11 +17,7 @@ class MonthlyReportContentValidator
 
   # サーブ・レシーブ分析に固有の表現。サーブ・レシーブのある月の技術別項目から除外する。
   # 「サーブ」単体・「サーブミス」は技術分析の技術名なので含めない。「ポイント」は数字直後のみ（「改善のポイント」は残す）
-  # 「上回転」「下回転」は技術名（対上回転フォアドライブ）に含まれるため、「対」が付かないものだけを対象にする
-  SERVE_RECEIVE_ONLY_PATTERN = /レシーブ|ショート|ロング|ナックル|逆横|順横|[34]球目|(?<!対)[上下]回転|\d+ポイント/
-  # 戦型は本文(summary)で扱う。技術別の項目（全ての月）から除外する（「その他」は除く）
-  PLAYSTYLE_KEYS = %w[front_drive mid_drive front_hit blocker cutman].freeze
-
+  SERVE_RECEIVE_ONLY_PATTERN = /レシーブ|ショート|ロング|ナックル|逆横|順横|[34]球目|\d+ポイント/
   def self.validate(data, serve_receive_month: false)
     new(data, serve_receive_month: serve_receive_month).validate
   end
@@ -46,7 +42,6 @@ class MonthlyReportContentValidator
     return nil unless result
 
     result = strip_serve_receive(result) if @serve_receive_month
-    result = strip_pattern(result, playstyle_pattern)
     internal_key_leaked?(result) ? nil : result
   end
 
@@ -67,11 +62,6 @@ class MonthlyReportContentValidator
     menu = result["practice_menu"].reject { |item| technique_item?(item) && item_matches?(item, pattern) }
     result.merge("highlights" => result["highlights"].grep_v(pattern), "issues" => result["issues"].grep_v(pattern),
                  "practice_menu" => menu.presence || result["practice_menu"])
-  end
-
-  def playstyle_pattern
-    labels = PLAYSTYLE_KEYS.map { |key| I18n.t("activerecord.attributes.match_info.opponent_playstyle.#{key}") }
-    Regexp.union(labels)
   end
 
   def item_matches?(item, pattern)
@@ -115,11 +105,14 @@ class MonthlyReportContentValidator
     highlights && issues ? { "highlights" => highlights, "issues" => issues } : nil
   end
 
+  # 件数が上限を超えても不合格にせず、先頭から上限件数に切り詰める（AI が1〜2件多く返しても生成全体を失敗させない）
   def string_list(list, max = LIST_MAX)
-    return nil unless list.is_a?(Array) && list.size <= max
-    return nil unless list.all? { |item| valid_string?(item, LIST_ITEM_MAX) }
+    return nil unless list.is_a?(Array)
 
-    list.map(&:strip)
+    items = list.first(max)
+    return nil unless items.all? { |item| valid_string?(item, LIST_ITEM_MAX) }
+
+    items.map(&:strip)
   end
 
   # サーブ・レシーブ向けの緩和（最大5件・category・合計60分）を許可するか。
@@ -128,13 +121,18 @@ class MonthlyReportContentValidator
     serve_receive.present? || @serve_receive_month
   end
 
+  # 件数・合計時間が上限を超えた場合は、不合格にせず末尾の提案を落として収める（先頭ほど重要な提案）
   def practice_menu(list, allowed)
-    return nil unless list.is_a?(Array) && menu_range(allowed).cover?(list.size)
+    return nil unless list.is_a?(Array) && list.any?
 
-    items = list.map { |item| menu_item(item, allow_category: allowed) }
+    items = list.first(menu_range(allowed).max).map { |item| menu_item(item, allow_category: allowed) }
     return nil unless items.all?
-    return nil if allowed && total_minutes_exceeded?(items)
 
+    allowed ? fit_total_minutes(items) : items
+  end
+
+  def fit_total_minutes(items)
+    items = items[0...-1] while items.size > 1 && total_minutes_exceeded?(items)
     items
   end
 

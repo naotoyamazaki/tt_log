@@ -125,9 +125,46 @@ RSpec.describe MonthlyReportContentValidator do
       expect(run("practice_menu" => [tech])["practice_menu"].size).to eq 1
     end
 
+    it "語順の違う「ロングのサーブ」やナックル・下回転のサーブも除外し、技術名の「対下回転」「サーブ」は残す" do
+      result = run("issues" => ["ロングのサーブは失点が6点と多かったです", "ナックルサーブの失点が多いです",
+                                "下回転のサーブを見直したいです", "対下回転バックドライブの凡ミスが12本でした"],
+                   "highlights" => ["ショートの配球が良かったです", "サーブで24点取れました"])
+      expect(result["issues"]).to eq ["対下回転バックドライブの凡ミスが12本でした"]
+      expect(result["highlights"]).to eq ["サーブで24点取れました"]
+    end
+
+    it "サーブ・レシーブ欄の良かった点から「レシーブミス」、課題から「レシーブエース」を除外する" do
+      section = { "highlights" => ["チキータ → レシーブミスが6回あり", "ショートのサーブは19回で16得点"],
+                  "issues" => ["レシーブエースが多い", "ロングのサーブは11回で6失点"] }
+      result = run("serve_receive" => section)["serve_receive"]
+      expect(result["highlights"]).to eq ["ショートのサーブは19回で16得点"]
+      expect(result["issues"]).to eq ["ロングのサーブは11回で6失点"]
+    end
+
     it "serve_receive_month が false（技術のみの月）では除外しない" do
       data = valid.merge("issues" => ["レシーブミスが多い"])
       expect(described_class.validate(data)["issues"]).to eq ["レシーブミスが多い"]
+    end
+  end
+
+  describe "戦型の除外（全ての月）" do
+    it "技術別の良かった点・課題・技術由来の練習提案から戦型名を含む項目を除外し、summaryは変えない" do
+      data = valid.merge("summary" => "前陣ミート型には全勝でした。",
+                         "highlights" => ["前陣ミート型には4試合で全勝できました", "フォアドライブで得点できました"],
+                         "issues" => ["カットマンに苦戦しました"])
+      result = described_class.validate(data)
+      expect(result["summary"]).to eq "前陣ミート型には全勝でした。"
+      expect(result["highlights"]).to eq ["フォアドライブで得点できました"]
+      expect(result["issues"]).to eq []
+    end
+
+    it "練習提案は、戦型名を含むものだけを除外する（全件が該当する場合は残す）" do
+      menu = [{ "title" => "ツッツキ", "reason" => "ブロック型に失点が多い", "minutes" => 10 },
+              { "title" => "ドライブ", "reason" => "構成比60%", "minutes" => 10 }]
+      expect(described_class.validate(valid.merge("practice_menu" => menu))["practice_menu"].map { |m| m["title"] })
+        .to eq ["ドライブ"]
+      only = [menu.first]
+      expect(described_class.validate(valid.merge("practice_menu" => only))["practice_menu"].size).to eq 1
     end
   end
 

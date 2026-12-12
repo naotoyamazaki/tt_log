@@ -17,7 +17,10 @@ class MonthlyReportContentValidator
 
   # サーブ・レシーブ分析に固有の表現。サーブ・レシーブのある月の技術別項目から除外する。
   # 「サーブ」単体・「サーブミス」は技術分析の技術名なので含めない。「ポイント」は数字直後のみ（「改善のポイント」は残す）
-  SERVE_RECEIVE_ONLY_PATTERN = /レシーブ|ショートサーブ|ロングサーブ|ハーフロング|逆横|順横|\d+ポイント/
+  # 「上回転」「下回転」は技術名（対上回転フォアドライブ）に含まれるため、「対」が付かないものだけを対象にする
+  SERVE_RECEIVE_ONLY_PATTERN = /レシーブ|ショート|ロング|ナックル|逆横|順横|[34]球目|(?<!対)[上下]回転|\d+ポイント/
+  # 戦型は本文(summary)で扱う。技術別の項目（全ての月）から除外する（「その他」は除く）
+  PLAYSTYLE_KEYS = %w[front_drive mid_drive front_hit blocker cutman].freeze
 
   def self.validate(data, serve_receive_month: false)
     new(data, serve_receive_month: serve_receive_month).validate
@@ -42,26 +45,41 @@ class MonthlyReportContentValidator
   def finalize(result)
     return nil unless result
 
-    result = strip_serve_receive_from_technique(result) if @serve_receive_month
+    result = strip_serve_receive(result) if @serve_receive_month
+    result = strip_pattern(result, playstyle_pattern)
     internal_key_leaked?(result) ? nil : result
   end
 
-  # 技術別の良かった点・課題・技術由来の練習提案に混入したサーブ・レシーブ固有の内容を除く
-  def strip_serve_receive_from_technique(result)
-    menu = result["practice_menu"].reject { |item| technique_item?(item) && serve_receive_only?(item) }
-    result.merge(
-      "highlights" => result["highlights"].grep_v(SERVE_RECEIVE_ONLY_PATTERN),
-      "issues" => result["issues"].grep_v(SERVE_RECEIVE_ONLY_PATTERN),
-      "practice_menu" => menu.presence || result["practice_menu"]
-    )
+  # サーブ・レシーブのある月: 技術別へ混入した固有の内容と、サーブ・レシーブ欄での良かった点/課題の取り違えを除く
+  def strip_serve_receive(result)
+    result = strip_pattern(result, SERVE_RECEIVE_ONLY_PATTERN)
+    section = result["serve_receive"]
+    return result unless section
+
+    result.merge("serve_receive" => {
+                   "highlights" => section["highlights"].grep_v(/レシーブミス/),
+                   "issues" => section["issues"].grep_v(/レシーブエース/)
+                 })
+  end
+
+  # 技術別の highlights / issues / 技術由来の練習提案から、pattern に当たる項目を除外する
+  def strip_pattern(result, pattern)
+    menu = result["practice_menu"].reject { |item| technique_item?(item) && item_matches?(item, pattern) }
+    result.merge("highlights" => result["highlights"].grep_v(pattern), "issues" => result["issues"].grep_v(pattern),
+                 "practice_menu" => menu.presence || result["practice_menu"])
+  end
+
+  def playstyle_pattern
+    labels = PLAYSTYLE_KEYS.map { |key| I18n.t("activerecord.attributes.match_info.opponent_playstyle.#{key}") }
+    Regexp.union(labels)
+  end
+
+  def item_matches?(item, pattern)
+    [item["title"], item["reason"]].any? { |text| text.match?(pattern) }
   end
 
   def technique_item?(item)
     item["category"] != "serve_receive"
-  end
-
-  def serve_receive_only?(item)
-    [item["title"], item["reason"]].any? { |text| text.match?(SERVE_RECEIVE_ONLY_PATTERN) }
   end
 
   def build_result(serve_receive)

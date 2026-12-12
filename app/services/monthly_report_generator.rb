@@ -48,7 +48,8 @@ class MonthlyReportGenerator
   SERVE_RECEIVE_PROMPT = <<~PROMPT.freeze
 
     サーブ・レシーブ分析がある月の追加ルール(以下は上記の指示より優先する):
-    - 出力に "serve_receive": {"highlights": [文字列...最大2件], "issues": [文字列...最大2件]} を追加する
+    - 出力に "serve_receive": {"highlights": [文字列...最大2件], "issues": [文字列...最大2件]} を必ず追加する。
+      書く内容が無い場合も省略せず、highlights / issues を空配列にする
     - 技術別の highlights / issues の根拠にしてよいのは、入力の results / technique_shares / own_errors だけ。
       serve_receive の中(serve_length / serve_spins / serve_patterns / receive_patterns)の値は、技術別の highlights / issues には1文字も使わない。
       サーブの長さ(ショート・ハーフロング・ロング)・回転・3球目、レシーブの技術・4球目、レシーブミス、レシーブエースの話は serve_receive の中にだけ書く。

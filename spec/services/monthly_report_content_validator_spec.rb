@@ -77,6 +77,28 @@ RSpec.describe MonthlyReportContentValidator do
       expect(described_class.validate(valid.merge("serve_receive" => sr, "practice_menu" => too_many))).to be_nil
     end
 
+    context "サーブ・レシーブのある月で AI が serve_receive セクションを省略した場合" do
+      def month_menu(count: 3, minutes: 10, category: "technique")
+        Array.new(count) { menu_item.merge("minutes" => minutes, "category" => category) }
+      end
+
+      def run_month(menu)
+        described_class.validate(valid.merge("practice_menu" => menu), serve_receive_month: true)
+      end
+
+      it "category付き・最大5件でも合格し、serve_receive キーは出力に含まれない" do
+        result = run_month(month_menu(count: 5))
+        expect(result["practice_menu"].size).to eq 5
+        expect(result).not_to have_key("serve_receive")
+      end
+
+      it "上限（6件・合計61分・不正category）は守る" do
+        expect(run_month(month_menu(count: 6))).to be_nil
+        expect(run_month(month_menu(count: 3, minutes: 21))).to be_nil
+        expect(run_month(month_menu(count: 1, category: "other"))).to be_nil
+      end
+    end
+
     it "技術のみ(serve_receive無し)は4件で不合格・categoryも不可(回帰)" do
       menu = valid["practice_menu"].first
       expect(described_class.validate(valid.merge("practice_menu" => Array.new(4) { menu }))).to be_nil

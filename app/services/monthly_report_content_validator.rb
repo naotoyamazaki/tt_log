@@ -86,7 +86,7 @@ class MonthlyReportContentValidator
     summary = @data["summary"]
     highlights = string_list(@data["highlights"])
     issues = string_list(@data["issues"])
-    menu = practice_menu(@data["practice_menu"], serve_receive)
+    menu = practice_menu(@data["practice_menu"], serve_receive_allowed?(serve_receive))
     return nil unless valid_string?(summary, SUMMARY_MAX) && highlights && issues && menu
 
     result = { "summary" => summary.strip, "highlights" => highlights, "issues" => issues, "practice_menu" => menu }
@@ -122,18 +122,24 @@ class MonthlyReportContentValidator
     list.map(&:strip)
   end
 
-  def practice_menu(list, serve_receive)
-    return nil unless list.is_a?(Array) && menu_range(serve_receive).cover?(list.size)
+  # サーブ・レシーブ向けの緩和（最大5件・category・合計60分）を許可するか。
+  # AI が serve_receive セクションを省略しても、サーブ・レシーブのある月なら出力全体を不合格にしない
+  def serve_receive_allowed?(serve_receive)
+    serve_receive.present? || @serve_receive_month
+  end
 
-    items = list.map { |item| menu_item(item, allow_category: serve_receive.present?) }
+  def practice_menu(list, allowed)
+    return nil unless list.is_a?(Array) && menu_range(allowed).cover?(list.size)
+
+    items = list.map { |item| menu_item(item, allow_category: allowed) }
     return nil unless items.all?
-    return nil if serve_receive && total_minutes_exceeded?(items)
+    return nil if allowed && total_minutes_exceeded?(items)
 
     items
   end
 
-  def menu_range(serve_receive)
-    serve_receive ? SERVE_RECEIVE_MENU_RANGE : MENU_RANGE
+  def menu_range(allowed)
+    allowed ? SERVE_RECEIVE_MENU_RANGE : MENU_RANGE
   end
 
   def total_minutes_exceeded?(items)

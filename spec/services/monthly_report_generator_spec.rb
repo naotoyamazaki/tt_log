@@ -75,6 +75,17 @@ RSpec.describe MonthlyReportGenerator do
       )
     end
 
+    it "サーブ・レシーブのある月でAIが serve_receive を省略しても保存される" do
+      sr = create(:match_info, user: user, match_date: Date.new(2026, 11, 10), analysis_type: :serve_receive)
+      create(:serve_receive_pattern, match_info: sr)
+      omitted = content.merge(practice_menu: [{ title: "練習", reason: "構成比60%", minutes: 10, category: "technique" }])
+      allow(OpenaiClient).to receive(:chat)
+        .and_return(OpenaiClient::Result.new(content: omitted.to_json, usage: {}, duration_ms: 10))
+      expect(run).to eq :generated
+      expect(report.content["practice_menu"].first["category"]).to eq "technique"
+      expect(described_class::SERVE_RECEIVE_PROMPT).to include("必ず追加する")
+    end
+
     it "サーブ・レシーブのある月は追加ルールを含み、トークン上限が2000になる" do
       sr = create(:match_info, user: user, match_date: Date.new(2026, 11, 10), analysis_type: :serve_receive)
       create(:serve_receive_pattern, match_info: sr)

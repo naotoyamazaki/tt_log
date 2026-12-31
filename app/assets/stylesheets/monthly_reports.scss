@@ -115,6 +115,8 @@
 
   &--error { background: #ef4444; }
   &--accent { background: var(--tt-accent); }
+  &--good { background: var(--tt-primary); }
+  &--bad { background: #ef4444; }
 }
 
 .mr-bar-value {

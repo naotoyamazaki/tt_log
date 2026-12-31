@@ -129,7 +129,8 @@ class MonthlyReportInputBuilder
   def opponent_playstyles(matches)
     entries = OpponentTypeWinRateAggregator.new(match_infos: matches, attribute: :opponent_playstyle).type_win_rates
     { unset_match_count: matches.count { |m| m.opponent_playstyle.nil? },
-      items: entries.sort_by { |e| e[:type_label] } }
+      items: entries.sort_by { |e| e[:type_label] },
+      losing_labels: entries.select { |e| e[:lose_count] > e[:win_count] }.pluck(:type_label).sort }
   end
 
   def serve_receive(matches)

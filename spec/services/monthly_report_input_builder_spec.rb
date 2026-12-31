@@ -127,6 +127,17 @@ RSpec.describe MonthlyReportInputBuilder do
       expect(current[:results][:unknown]).to eq 1
       expect(current[:opponent_playstyles][:unset_match_count]).to eq 3
       expect(current[:opponent_playstyles][:items]).to eq []
+      expect(current[:opponent_playstyles][:losing_labels]).to eq []
+    end
+
+    it "負け越した戦型だけを losing_labels に入れる(勝ち越し・同数は除く)" do
+      aggregator = instance_double(OpponentTypeWinRateAggregator, type_win_rates: [
+                                     { type_label: "A型", match_count: 6, win_count: 4, lose_count: 2, win_rate: 67 },
+                                     { type_label: "B型", match_count: 3, win_count: 1, lose_count: 2, win_rate: 33 },
+                                     { type_label: "C型", match_count: 2, win_count: 1, lose_count: 1, win_rate: 50 }
+                                   ])
+      allow(OpponentTypeWinRateAggregator).to receive(:new).and_return(aggregator)
+      expect(builder.input[:current][:opponent_playstyles][:losing_labels]).to eq %w[B型]
     end
 
     it "個人情報(選手名・メモ)を含まない" do

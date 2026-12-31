@@ -1,0 +1,34 @@
+<% if sr %>
+  <h3 class="mr-subtitle">サーブ・レシーブ（<%= sr[:match_count] %>試合・<%= sr[:point_count] %>ポイント）</h3>
+  <% if sr[:serve_length].present? %>
+    <h4 class="mr-subtitle mr-subtitle--sub">サーブの長さ別</h4>
+    <% sr[:serve_length].each do |s| %>
+      <div class="mr-bar-row">
+        <span class="mr-bar-label">サーブ <%= s[:label] %></span>
+        <span class="mr-bar-value">得点率<%= s[:rate] %>%（<%= s[:score] %>得点/<%= s[:lost_score] %>失点）</span>
+        <span class="mr-bar-track"><span class="mr-bar-fill" style="width: <%= s[:rate].to_f.clamp(0, 100) %>%"></span></span>
+      </div>
+    <% end %>
+  <% end %>
+  <% [["サーブの回転別", sr[:serve_spins]],
+      ["サーブのパターン別（長さ・回転・3球目）", sr[:serve_patterns]],
+      ["レシーブのパターン別（レシーブ技術・4球目）", sr[:receive_patterns]]].each do |title, ranked| %>
+    <% next if ranked.blank? %>
+    <h4 class="mr-subtitle mr-subtitle--sub"><%= title %></h4>
+    <% { high_score_rate: ["得点率が高い", "good", :rate, "得点率"],
+         high_lost_rate: ["失点率が高い", "bad", :lost_rate, "失点率"] }.each do |key, (badge, tone, metric, name)| %>
+      <% next if ranked[key].blank? %>
+      <div class="mr-rank mr-rank--<%= tone %>">
+        <span class="mr-badge mr-badge--<%= tone %>"><%= badge %></span>
+        <% ranked[key].each do |s| %>
+          <div class="mr-bar-row">
+            <span class="mr-bar-label"><%= s[:label] %></span>
+            <span class="mr-bar-value mr-bar-value--<%= tone %>"><%= name %><%= s[metric] %>%（<%= s[:score] %>得点/<%= s[:lost_score] %>失点・<%= s[:uses] %>回）</span>
+            <span class="mr-bar-track"><span class="mr-bar-fill mr-bar-fill--<%= tone %>" style="width: <%= s[metric].to_f.clamp(0, 100) %>%"></span></span>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+  <p class="mr-note">回転・パターン別は、使用<%= MonthlyReportInputBuilder::MIN_PATTERN_USES %>回以上のものだけを表示しています。</p>
+<% end %>

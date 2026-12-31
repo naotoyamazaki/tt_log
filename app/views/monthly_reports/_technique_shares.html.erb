@@ -1,0 +1,11 @@
+<% if shares %>
+  <h3 class="mr-subtitle">技術の得点構成比（技術分析 <%= shares[:match_count] %>試合）</h3>
+  <% shares[:items].each do |item| %>
+    <div class="mr-bar-row">
+      <span class="mr-bar-label"><%= item[:technique] %></span>
+      <span class="mr-bar-value"><%= item[:share] %>%（<%= item[:score] %>/<%= item[:total_score] %>点）</span>
+      <span class="mr-bar-track"><span class="mr-bar-fill" style="width: <%= item[:share].to_f.clamp(0, 100) %>%"></span></span>
+    </div>
+  <% end %>
+  <p class="mr-note">成功率ではなく、自分の全得点に占める割合です。</p>
+<% end %>

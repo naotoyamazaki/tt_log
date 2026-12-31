@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_18_000002) do
+ActiveRecord::Schema[7.1].define(version: 2026_11_18_000003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -65,6 +65,21 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_18_000002) do
     t.index ["opponent_id"], name: "index_match_infos_on_opponent_id"
     t.index ["player_id"], name: "index_match_infos_on_player_id"
     t.index ["user_id"], name: "index_match_infos_on_user_id"
+  end
+
+  create_table "monthly_reports", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.date "month", null: false
+    t.jsonb "content"
+    t.string "input_fingerprint"
+    t.integer "match_count"
+    t.datetime "generated_at"
+    t.datetime "generating_at"
+    t.datetime "last_attempt_at"
+    t.datetime "last_failed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "month"], name: "index_monthly_reports_on_user_id_and_month", unique: true
   end
 
   create_table "players", force: :cascade do |t|
@@ -142,6 +157,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_18_000002) do
   add_foreign_key "match_infos", "players"
   add_foreign_key "match_infos", "players", column: "opponent_id"
   add_foreign_key "match_infos", "users"
+  add_foreign_key "monthly_reports", "users"
   add_foreign_key "rallies", "games"
   add_foreign_key "rallies", "match_infos"
   add_foreign_key "scores", "games"

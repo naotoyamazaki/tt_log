@@ -1,0 +1,24 @@
+<h1 class="center-text">📝 月間レポート</h1>
+
+<div class="show-container fade-in-up mb-4">
+  <div class="section-card p-4 shadow-sm">
+    <p class="text-muted small">
+      月ごとの試合データをもとに、AIが振り返りと練習提案を作成します。分析できる試合が2試合以上ある月で生成できます。
+    </p>
+    <% if @month_counts.empty? %>
+      <p class="text-muted mb-0">まだ完了した試合がありません。試合を登録すると、月ごとのレポートを作成できます。</p>
+    <% else %>
+      <ul class="list-group">
+        <% @month_counts.sort_by { |month, _| month }.reverse_each do |month, count| %>
+          <% state = @states[month] || :not_generated %>
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <%= link_to "#{month.strftime('%Y年%-m月')}（完了試合 #{count}試合）", monthly_report_path(month.strftime("%Y-%m")) %>
+            <% label, css = { fresh: ["最新", "bg-success"], stale: ["更新あり", "bg-warning text-dark"] }
+                                 .fetch(state, ["未生成", "bg-secondary"]) %>
+            <span class="badge <%= css %>"><%= label %></span>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div>
+</div>

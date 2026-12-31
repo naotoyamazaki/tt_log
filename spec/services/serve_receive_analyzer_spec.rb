@@ -252,6 +252,42 @@ RSpec.describe ServeReceiveAnalyzer do
     end
   end
 
+  describe '#serve_spin_stats' do
+    # 回転の index: 0=下, 1=上, 2=ナックル, 3=順横, 4=逆横
+    let(:expected_spin_labels) do
+      {
+        [4] => '逆横回転', [4, 1] => '逆横上回転', [4, 0] => '逆横下回転',
+        [4, 2] => '逆横回転ナックル', [4, 1, 2] => '逆横上回転ナックル', [4, 0, 2] => '逆横下回転ナックル',
+        [3] => '順横回転', [3, 1] => '順横上回転', [3, 0] => '順横下回転',
+        [3, 2] => '順横回転ナックル', [3, 1, 2] => '順横上回転ナックル', [3, 0, 2] => '順横下回転ナックル',
+        [1] => '上回転', [0] => '下回転', [2] => 'ナックル',
+        [1, 2] => '上回転ナックル', [0, 2] => '下回転ナックル'
+      }
+    end
+
+    it '全17通りの回転の組み合わせを優先順（横→上下→ナックル）のラベルにする' do
+      expected_spin_labels.each_key { |spins| create_serve_pattern(serve_spins: spins) }
+      labels = described_class.new(match_info).serve_spin_stats.map { |s| s[:label] }
+      expect(labels).to match_array(expected_spin_labels.values)
+    end
+
+    it '入力順に関わらず同じ組み合わせとして集計し、使用回数と失点率を返す' do
+      create_serve_pattern(serve_spins: [0, 4], won: true)
+      create_serve_pattern(serve_spins: [4, 0], won: false)
+      create_serve_pattern(serve_spins: [2], won: false)
+      stats = described_class.new(match_info).serve_spin_stats.index_by { |s| s[:label] }
+
+      expect(stats['逆横下回転']).to include(score: 1, lost_score: 1, rate: 50, uses: 2, lost_rate: 50)
+      expect(stats['ナックル']).to include(uses: 1, lost_rate: 100)
+      expect(stats).not_to have_key('下回転')
+    end
+
+    it '回転が未選択のポイントは集計しない' do
+      create_serve_pattern(serve_spins: [])
+      expect(described_class.new(match_info).serve_spin_stats).to be_empty
+    end
+  end
+
   describe '#empty?' do
     context 'patternがゼロのとき' do
       it 'true を返すこと' do

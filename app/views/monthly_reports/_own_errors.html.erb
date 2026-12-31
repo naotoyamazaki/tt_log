@@ -1,0 +1,21 @@
+<h3 class="mr-subtitle">自分の凡ミス</h3>
+<% if errors %>
+  <p class="mr-big-number"><%= errors[:total] %><small>回（記録のある<%= errors[:match_count] %>試合）</small></p>
+  <% max = errors[:top].map { |i| i[:count] }.max.to_i %>
+  <% errors[:top].each do |item| %>
+    <div class="mr-bar-row">
+      <span class="mr-bar-label"><%= item[:technique] %></span>
+      <span class="mr-bar-value"><%= item[:count] %>回</span>
+      <span class="mr-bar-track"><span class="mr-bar-fill mr-bar-fill--error" style="width: <%= max.positive? ? (item[:count] * 100.0 / max).round : 0 %>%"></span></span>
+    </div>
+  <% end %>
+  <p class="mr-note">凡ミスの多い上位3技術を表示しています。</p>
+  <% if errors[:excluded_unrecorded_match_count].positive? %>
+    <p class="mr-note">凡ミス記録機能の開始前の<%= errors[:excluded_unrecorded_match_count] %>試合は集計対象外です。</p>
+  <% end %>
+  <p class="mr-note">
+    前月との凡ミス比較: <%= previous && previous[:own_errors_comparable] ? "可能" : "不可（記録開始前のデータを含む、または前月なし）" %>
+  </p>
+<% else %>
+  <p class="text-muted mb-0">凡ミスの記録がある試合がありません。</p>
+<% end %>

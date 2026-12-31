@@ -1,0 +1,15 @@
+<h3 class="mr-subtitle">戦型別の勝敗</h3>
+<% if styles[:items].any? %>
+  <% styles[:items].each do |item| %>
+    <div class="mr-bar-row">
+      <span class="mr-bar-label"><%= item[:type_label] %></span>
+      <span class="mr-bar-value"><%= item[:win_count] %>勝<%= item[:lose_count] %>敗（勝率<%= item[:win_rate] %>%・<%= item[:match_count] %>試合）</span>
+      <span class="mr-bar-track"><span class="mr-bar-fill mr-bar-fill--accent" style="width: <%= item[:win_rate].to_f.clamp(0, 100) %>%"></span></span>
+    </div>
+  <% end %>
+<% else %>
+  <p class="text-muted mb-0">勝敗のついた試合がありません。</p>
+<% end %>
+<% if styles[:unset_match_count].positive? %>
+  <p class="mr-note">戦型未設定の<%= styles[:unset_match_count] %>試合は戦型別から除外しています。</p>
+<% end %>

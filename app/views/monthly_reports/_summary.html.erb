@@ -1,0 +1,12 @@
+<%# 画面の数値は、AIへ渡した集計値(input[:current])そのもの %>
+<% data = input[:current] %>
+<div class="section-card p-4 shadow-sm mb-4">
+  <h2 class="section-title">この月のデータ</h2>
+  <%= render "monthly_reports/results", data: data, previous: input[:previous_month] %>
+  <div class="mr-columns">
+    <div><%= render "monthly_reports/technique_shares", shares: data[:technique_shares] %></div>
+    <div><%= render "monthly_reports/own_errors", errors: data[:own_errors], previous: input[:previous_month] %></div>
+  </div>
+  <%= render "monthly_reports/opponent_playstyles", styles: data[:opponent_playstyles] %>
+  <%= render "monthly_reports/serve_receive", sr: data[:serve_receive] %>
+</div>

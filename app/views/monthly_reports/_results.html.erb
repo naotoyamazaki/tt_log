@@ -1,0 +1,22 @@
+<div class="mr-tiles">
+  <div class="mr-tile mr-tile--total">
+    <p class="mr-tile-label">完了試合</p><p class="mr-tile-value"><%= data[:completed_match_count] %></p>
+  </div>
+  <div class="mr-tile mr-tile--win">
+    <p class="mr-tile-label">勝</p><p class="mr-tile-value"><%= data[:results][:win] %></p>
+  </div>
+  <div class="mr-tile mr-tile--lose">
+    <p class="mr-tile-label">敗</p><p class="mr-tile-value"><%= data[:results][:lose] %></p>
+  </div>
+  <div class="mr-tile">
+    <p class="mr-tile-label">勝敗不明</p><p class="mr-tile-value"><%= data[:results][:unknown] %></p>
+  </div>
+</div>
+<p class="mr-note">
+  <% if previous %>
+    前月（<%= previous[:month] %>）: 完了試合 <%= previous[:completed_match_count] %>、
+    <%= previous[:results][:win] %>勝<%= previous[:results][:lose] %>敗
+  <% else %>
+    前月との比較: 比較なし（前月の完了試合がありません）
+  <% end %>
+</p>
